@@ -1,0 +1,13 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Repository setup",
+      "description": "Skills that bootstrap repository conventions and contributor docs.",
+      "skills": [
+        "my-init"
+      ]
+    }
+  ]
+}
