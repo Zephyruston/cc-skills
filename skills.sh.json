@@ -8,6 +8,13 @@
       "skills": [
         "my-init"
       ]
+    },
+    {
+      "title": "Security",
+      "description": "Skills for finding credentials and privacy leaks before committing.",
+      "skills": [
+        "secret-scan"
+      ]
     }
   ]
 }

@@ -9,6 +9,7 @@
 | Skill | 说明 |
 | --- | --- |
 | [`my-init`](skills/my-init/SKILL.md) | 在当前仓库生成 `AGENTS.md` 贡献指南；文件已存在则原样保留。 |
+| [`secret-scan`](skills/secret-scan/SKILL.md) | 提交前扫描本次改动的凭据与隐私泄露，输出分级报告并可阻断提交。 |
 
 ## 安装
 
