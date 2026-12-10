@@ -1,50 +1,52 @@
 # cc-skills
 
-[![skills.sh](https://skills.sh/b/Zephyruston/cc-skills)](https://skills.sh/Zephyruston/cc-skills)
+[![skills.sh](https://img.shields.io/badge/skills.sh-cc--skills-000000)](https://skills.sh/zephyruston/cc-skills)
 
-A small collection of Agent Skills, following the [Agent Skills specification](https://agentskills.io/specification).
+一个 Agent Skills 集合，遵循 [Agent Skills 规范](https://agentskills.io/specification)。
 
-## Skills
+## 包含的 Skill
 
-| Skill | Description |
+| Skill | 说明 |
 | --- | --- |
 | [`my-init`](skills/my-init/SKILL.md) | 在当前仓库生成 `AGENTS.md` 贡献指南；文件已存在则原样保留。 |
 
-## Install
+## 安装
 
 ### GitHub CLI
 
 ```bash
-# Preview without installing
+# 预览，不安装
 gh skill preview Zephyruston/cc-skills my-init
 
-# Install into the current project for Claude Code
+# 安装到当前项目（Claude Code）
 gh skill install Zephyruston/cc-skills my-init --agent claude-code
 
-# Install for the current user
+# 安装到用户级
 gh skill install Zephyruston/cc-skills my-init --agent claude-code --scope user
 ```
 
 ### skills CLI
 
+需要 Node.js 22.20 或更高版本。
+
 ```bash
-# List available skills
+# 查看仓库中有哪些 skill
 npx skills add Zephyruston/cc-skills --list
 
-# Install into the current project
+# 安装到当前项目
 npx skills add Zephyruston/cc-skills --skill my-init -a claude-code
 
-# Install globally
+# 安装到全局
 npx skills add Zephyruston/cc-skills --skill my-init -a claude-code -g
 ```
 
-## Layout
+## 目录结构
 
 ```text
 skills/
 └── my-init/
     └── SKILL.md
-skills.sh.json     # skills.sh repository page grouping
+skills.sh.json     # skills.sh 仓库页分组配置
 ```
 
-Each skill lives in its own directory, and the directory name matches the `name` field in `SKILL.md`.
+每个 skill 独占一个目录，目录名与 `SKILL.md` 中的 `name` 字段保持一致。
