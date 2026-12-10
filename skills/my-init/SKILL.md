@@ -1,6 +1,7 @@
 ---
 name: my-init
 description: 在当前仓库生成 AGENTS.md 贡献指南；文件已存在则原样保留。
+license: MIT
 disable-model-invocation: true
 ---
 
