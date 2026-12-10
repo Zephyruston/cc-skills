@@ -6,24 +6,29 @@
 
 ## 包含的 Skill
 
-| Skill | 说明 |
-| --- | --- |
-| [`my-init`](skills/my-init/SKILL.md) | 在当前仓库生成 `AGENTS.md` 贡献指南；文件已存在则原样保留。 |
-| [`secret-scan`](skills/secret-scan/SKILL.md) | 提交前扫描本次改动的凭据与隐私泄露，输出分级报告并可阻断提交。 |
+| Skill | 说明 | 依赖 |
+| --- | --- | --- |
+| [`my-init`](skills/my-init/SKILL.md) | 在当前仓库生成 `AGENTS.md` 贡献指南；文件已存在则原样保留。 | 无 |
+| [`secret-scan`](skills/secret-scan/SKILL.md) | 提交前扫描本次改动的凭据与隐私泄露，输出分级报告并可阻断提交。 | Python 3（仅标准库） |
 
 ## 安装
+
+下面以 `secret-scan` 为例；把命令里的 `secret-scan` 换成 `my-init`，即可安装另一个 skill。
 
 ### GitHub CLI
 
 ```bash
 # 预览，不安装
-gh skill preview Zephyruston/cc-skills my-init
+gh skill preview Zephyruston/cc-skills secret-scan
 
 # 安装到当前项目（Claude Code）
-gh skill install Zephyruston/cc-skills my-init --agent claude-code
+gh skill install Zephyruston/cc-skills secret-scan --agent claude-code
 
 # 安装到用户级
-gh skill install Zephyruston/cc-skills my-init --agent claude-code --scope user
+gh skill install Zephyruston/cc-skills secret-scan --agent claude-code --scope user
+
+# 安装仓库内全部 skill 到当前项目
+gh skill install Zephyruston/cc-skills --all --agent claude-code
 ```
 
 ### skills CLI
@@ -35,18 +40,29 @@ gh skill install Zephyruston/cc-skills my-init --agent claude-code --scope user
 npx skills add Zephyruston/cc-skills --list
 
 # 安装到当前项目
-npx skills add Zephyruston/cc-skills --skill my-init -a claude-code
+npx skills add Zephyruston/cc-skills --skill secret-scan -a claude-code
 
 # 安装到全局
-npx skills add Zephyruston/cc-skills --skill my-init -a claude-code -g
+npx skills add Zephyruston/cc-skills --skill secret-scan -a claude-code -g
+
+# 安装仓库内全部 skill 到当前项目（注意 '*' 要加引号）
+npx skills add Zephyruston/cc-skills --skill '*' -a claude-code
 ```
 
 ## 目录结构
 
 ```text
 skills/
-└── my-init/
-    └── SKILL.md
+├── my-init/
+│   └── SKILL.md
+└── secret-scan/
+    ├── SKILL.md
+    ├── references/
+    │   ├── detection-rules.md
+    │   └── remediation.md
+    └── scripts/
+        ├── secret_scan.py
+        └── test_secret_scan.py
 skills.sh.json     # skills.sh 仓库页分组配置
 ```
 
