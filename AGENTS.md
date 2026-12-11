@@ -44,11 +44,12 @@ scripts/release.sh --dry-run patch  # 只打印下一个版本并校验，不发
   1. 先 `git fetch --tags origin` 再选版本。本地 tag 列表可能落后于远程，按本地列表推算会重复已发布的版本。
   2. 不要先 `git tag` / `git push <tag>`。`gh skill publish --tag` 会自己创建 annotated tag 和 release；提前建 tag 会让 publish 报 `tag already exists`。
 - 脚本不负责 `git push`，推送 main 是前置条件。
-- 发布后两种安装方式都要验证：`gh skill install` 解析最新 release，`npx skills add` 走默认分支或锁文件；用 `gh release view <tag> --json isLatest,url` 确认 Latest 指向新版本。
+- 发布后两种安装方式都要验证：`gh skill install` 解析最新 release，`npx skills add` 走默认分支或锁文件；用 `gh release list --limit 1 --json tagName --jq '.[0].tagName'` 确认 Latest 指向新版本。
 - 发布前确认仓库 topics 包含 `agent-skills`，否则会影响 GitHub 侧的可发现性（脚本会警告）。
 
 ## 提交与 PR
 
+- 提交信息（subject 与 body）一律用英文，Conventional Commits 类型前缀也用小写英文；中文只出现在代码注释、文档与 PR 描述里。
 - 一个 PR 只新增或修改一个 skill，说明用途、触发场景和验证命令。
 - 不提交密钥、token、个人路径和本地调研文档（见 `.gitignore`）。
 - 不覆盖他人正在修改的 skill；冲突时保留双方意图再合并。

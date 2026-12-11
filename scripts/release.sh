@@ -87,7 +87,12 @@ fi
 gh skill publish --tag "$next"
 
 git fetch --tags origin >/dev/null
-gh release view "$next" --json tagName,isLatest,url --jq '"release: \(.tagName) (latest=\(.isLatest)) \(.url)"'
+latest_tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+gh release view "$next" --json tagName,url --jq '"release: \(.tagName) \(.url)"'
+echo "release: latest=$latest_tag"
+if [ "$latest_tag" != "$next" ]; then
+  echo "release: warning: latest release is $latest_tag, expected $next" >&2
+fi
 
 echo "release: done. Verify install paths:"
 echo "  gh skill install <owner>/cc-skills <skill> --agent claude-code"
