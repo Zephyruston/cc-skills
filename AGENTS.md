@@ -29,6 +29,18 @@ npx skills add <owner>/<repo> --list       # 确认 skills CLI 能发现
 
 新增或修改后至少运行 `gh skill publish --dry-run`。发布前在临时目录实际安装一次，确认 `gh skill install` 和 `npx skills add` 都能拿到新内容。
 
+### Python 脚本
+
+新增或修改 `.py` 后，提交前用 Astral 工具链跑完这三项，全部通过：
+
+```bash
+uvx ruff check .                              # lint
+uvx ruff format --check --exclude '*.md' .    # 格式检查
+uvx ty check .                                # 类型检查
+```
+
+需要格式化时用 `uvx ruff format --exclude '*.md' .`。不要省略 `--exclude`：`ruff format` 会连 Markdown 里的 Python 代码块一起重排，产生无关 diff。
+
 ## 发布流程
 
 - 提交信息使用 Conventional Commits，例如 `feat: add <skill>`、`fix: ...`、`docs: ...`。

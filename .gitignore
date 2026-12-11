@@ -1,2 +1,5 @@
 # Local research notes — not published
 docs/skill-distribution.md
+
+# Ruff cache
+.ruff_cache/
