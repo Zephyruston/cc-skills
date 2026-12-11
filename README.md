@@ -75,6 +75,8 @@ skills/
         ├── secret_scan.py
         └── test_secret_scan.py
 skills.sh.json     # skills.sh 仓库页分组配置
+scripts/
+└── release.sh     # 维护者发布脚本：按远程 tag 计算版本并创建 release
 ```
 
 每个 skill 独占一个目录，目录名与 `SKILL.md` 中的 `name` 字段保持一致。
