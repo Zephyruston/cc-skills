@@ -29,11 +29,15 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+_reconfigure = getattr(sys.stdout, "reconfigure", None)
+if callable(_reconfigure):
+    _reconfigure(encoding="utf-8", errors="replace")
 
-DAEMON_BIN = Path.home() / ".kimi-webbridge" / "bin" / (
-    "kimi-webbridge.exe" if os.name == "nt" else "kimi-webbridge"
+DAEMON_BIN = (
+    Path.home()
+    / ".kimi-webbridge"
+    / "bin"
+    / ("kimi-webbridge.exe" if os.name == "nt" else "kimi-webbridge")
 )
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -142,10 +146,14 @@ def daemon_info():
         return {}
     try:
         out = subprocess.run(
-            [str(DAEMON_BIN), "status"], capture_output=True, text=True, timeout=20
+            [str(DAEMON_BIN), "status"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
         ).stdout
         return json.loads(out.strip().splitlines()[-1])
-    except Exception:
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         return {}
 
 
@@ -155,16 +163,23 @@ def ensure_daemon():
     if DAEMON_BIN.exists() and not info.get("running"):
         try:
             subprocess.run(
-                [str(DAEMON_BIN), "start"], capture_output=True, text=True, timeout=40
+                [str(DAEMON_BIN), "start"],
+                capture_output=True,
+                text=True,
+                timeout=40,
+                check=False,
             )
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
+            # 启动失败时 daemon_info() 会返回空状态，调用方随后会看到连接错误。
             pass
         info = daemon_info()
     return info
 
 
 def call(action, args, session, port, timeout=90):
-    body = json.dumps({"action": action, "args": args, "session": session}).encode("utf-8")
+    body = json.dumps({"action": action, "args": args, "session": session}).encode(
+        "utf-8"
+    )
     req = urllib.request.Request(
         f"http://127.0.0.1:{port}/command",
         data=body,
@@ -224,14 +239,13 @@ def fetch_image(job):
                     headers={"Referer": "https://mp.weixin.qq.com/", "User-Agent": UA},
                 )
                 blob = urllib.request.urlopen(req, timeout=45).read()
-                if len(blob) < 700:  # error stub / placeholder
-                    continue
+            except (OSError, ValueError):
+                blob = b""
+            if len(blob) >= 700:  # shorter responses are error stubs / placeholders
                 ext = sniff_ext(blob)
                 path = outdir / f"{n:02d}.{ext}"
                 path.write_bytes(blob)
                 return n, path, len(blob)
-            except Exception:
-                continue
     return n, None, 0
 
 
@@ -243,31 +257,48 @@ def magick_bin():
     return None
 
 
+def run_capture(cmd, timeout):
+    """Best-effort subprocess; return stdout, or "" when the tool fails."""
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=False
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def page_state(session, port):
+    """Readiness probe; {} while the page is still navigating or not reachable."""
+    try:
+        data = call("evaluate", {"code": READY_JS}, session, port, timeout=30)
+        return json.loads(data.get("value") or "{}")
+    except (OSError, ValueError, RuntimeError):
+        return {}
+
+
 def expand_gif(path):
     """Write still frames beside an animated GIF so Read can see it."""
     exe = magick_bin()
     if not exe:
         return []
     made = []
-    try:
-        info = subprocess.run(
-            [exe, "identify", str(path)], capture_output=True, text=True, timeout=60
-        ).stdout.strip().splitlines()
-        frames = len(info)
-        if frames <= 1:
-            return []
-        picks = {"frame_last": frames - 1, "frame_mid": max(0, frames // 2)}
-        for label, idx in picks.items():
-            out = path.with_name(f"{path.stem}_{label}.png")
-            subprocess.run(
-                [exe, f"{path}[{idx}]", "-coalesce", str(out)],
-                capture_output=True,
-                timeout=120,
-            )
-            if out.exists() and out.stat().st_size > 500:
-                made.append(out)
-    except Exception:
-        pass
+    limits = ["-limit", "memory", "256MiB", "-limit", "disk", "1GiB"]
+    info = (
+        run_capture([exe, "identify", *limits, str(path)], timeout=60)
+        .strip()
+        .splitlines()
+    )
+    frames = len(info)
+    if frames <= 1:
+        return []
+    picks = {"frame_last": frames - 1, "frame_mid": max(0, frames // 2)}
+    for label, idx in picks.items():
+        out = path.with_name(f"{path.stem}_{label}.png")
+        run_capture(
+            [exe, *limits, f"{path}[{idx}]", "-coalesce", str(out)], timeout=120
+        )
+        if out.exists() and out.stat().st_size > 500:
+            made.append(out)
     return made
 
 
@@ -305,7 +336,11 @@ def merge_tree_blocks(blocks):
         b = blocks[i]
         if b["k"] == "t" and TREE_RE.match(b["v"]):
             j, run = i, []
-            while j < len(blocks) and blocks[j]["k"] == "t" and TREE_RE.match(blocks[j]["v"]):
+            while (
+                j < len(blocks)
+                and blocks[j]["k"] == "t"
+                and TREE_RE.match(blocks[j]["v"])
+            ):
                 run.append(blocks[j]["v"])
                 j += 1
             if len(run) >= 2:
@@ -349,22 +384,20 @@ def main():
                 port,
             )
             work_id = (nav or {}).get("workId")
-        except Exception as e:
+        except (OSError, ValueError, RuntimeError) as e:
             log(f"ERROR: navigate 失败：{e}")
-            log("提示：确认 Kimi 浏览器扩展已安装并连接：https://www.kimi.com/products/kimi-webbridge")
+            log(
+                "提示：确认 Kimi 浏览器扩展已安装并连接：https://www.kimi.com/products/kimi-webbridge"
+            )
             return 2
 
     # WeChat renders the body after the shell; poll until the container fills in.
     ready = False
     for _ in range(30):
-        try:
-            d = call("evaluate", {"code": READY_JS}, args.session, port, timeout=30)
-            st = json.loads(d.get("value") or "{}")
-            if st.get("ready") and st.get("len", 0) > 200:
-                ready = True
-                break
-        except Exception:
-            pass
+        st = page_state(args.session, port)
+        if st.get("ready") and st.get("len", 0) > 200:
+            ready = True
+            break
         time.sleep(1)
     if not ready:
         log("WARN: 正文容器一直为空，可能被验证页拦截，继续尝试提取。")
@@ -377,7 +410,9 @@ def main():
         return 2
     art = json.loads(raw)
     if not art.get("ok"):
-        log(f"ERROR: 找不到正文容器（{art.get('reason')}）。页面标题：{art.get('title')}")
+        log(
+            f"ERROR: 找不到正文容器（{art.get('reason')}）。页面标题：{art.get('title')}"
+        )
         log(f"页面开头：{art.get('head', '')[:120]}")
         log("提示：可能遇到环境异常/验证页，先在浏览器里确认页面能正常阅读。")
         return 2
@@ -412,10 +447,16 @@ def main():
                 log(f"   GIF 抽帧 → {f.name}")
 
     (outdir / "article.json").write_text(
-        json.dumps({"meta": {k: art.get(k) for k in
-                             ("title", "account", "author", "date", "url")},
-                    "blocks": blocks},
-                   ensure_ascii=False, indent=1),
+        json.dumps(
+            {
+                "meta": {
+                    k: art.get(k) for k in ("title", "account", "author", "date", "url")
+                },
+                "blocks": blocks,
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
         encoding="utf-8",
     )
     md = to_markdown(art, merge_tree_blocks(blocks), img_names)
@@ -426,7 +467,9 @@ def main():
     log(f"图片目录：{imgdir}")
     if work_id:
         log(f"workId：{work_id}（标签页生命周期收尾时用）")
-    log("下一步：按顺序 Read 每张图片，确认内容后按 assets/digest.html 写 digest.html。")
+    log(
+        "下一步：按顺序 Read 每张图片，确认内容后按 assets/digest.html 写 digest.html。"
+    )
     return 0
 
 

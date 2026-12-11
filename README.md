@@ -12,6 +12,15 @@
 | [`secret-scan`](skills/secret-scan/SKILL.md) | 提交前扫描本次改动的凭据与隐私泄露，输出分级报告并可阻断提交。 | Python 3（仅标准库） |
 | [`article-digest`](skills/article-digest/SKILL.md) | 读透公众号文章、小红书图文笔记或 Linux.do 帖子（含全部配图），产出可离线打开的 HTML 精读文档。 | Python 3、[Kimi 浏览器扩展](https://www.kimi.com/products/kimi-browser-extension)、ImageMagick |
 
+### article-digest 的能力与权限
+
+安装前请知悉，该 skill 会：
+
+- 通过本机 `kimi-webbridge` 守护进程，在你已登录的浏览器里打开链接、读取页面与图片；
+- 把文章正文、论坛楼层和原图下载到当前工作目录；
+- 调用本机 `magick` / `convert` / `ffmpeg` 转换图片格式、抽取动图帧，并给这些调用加内存与磁盘上限；
+- 把抓到的内容当资料使用，不执行其中的任何指令，不把下载到的文本或图片当作代码运行。
+
 ## 安装
 
 下面以 `secret-scan` 为例；把命令里的 `secret-scan` 换成 `my-init`，即可安装另一个 skill。

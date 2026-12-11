@@ -19,22 +19,41 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
-
-import urllib.request
 from pathlib import Path
 
-DAEMON_BIN = Path.home() / ".kimi-webbridge" / "bin" / (
-    "kimi-webbridge.exe" if os.name == "nt" else "kimi-webbridge"
+DAEMON_BIN = (
+    Path.home()
+    / ".kimi-webbridge"
+    / "bin"
+    / ("kimi-webbridge.exe" if os.name == "nt" else "kimi-webbridge")
 )
 DEFAULT_PORT = 10086
-UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)
 PAGE_SIZE = 20
 
-BLOCK_TAGS = {"p", "div", "li", "tr", "blockquote", "section", "details",
-              "summary", "h1", "h2", "h3", "h4", "h5", "h6", "aside"}
+BLOCK_TAGS = {
+    "p",
+    "div",
+    "li",
+    "tr",
+    "blockquote",
+    "section",
+    "details",
+    "summary",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "aside",
+}
 SKIP_TAGS = {"script", "style", "iframe", "svg", "noscript"}
 
 
@@ -51,10 +70,15 @@ def daemon_info():
     if not DAEMON_BIN.exists():
         return {}
     try:
-        out = subprocess.run([str(DAEMON_BIN), "status"], capture_output=True,
-                             text=True, timeout=20).stdout
+        out = subprocess.run(
+            [str(DAEMON_BIN), "status"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        ).stdout
         return json.loads(out.strip().splitlines()[-1])
-    except Exception:
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         return {}
 
 
@@ -62,18 +86,29 @@ def ensure_daemon():
     info = daemon_info()
     if DAEMON_BIN.exists() and not info.get("running"):
         try:
-            subprocess.run([str(DAEMON_BIN), "start"], capture_output=True,
-                           text=True, timeout=40)
-        except Exception:
+            subprocess.run(
+                [str(DAEMON_BIN), "start"],
+                capture_output=True,
+                text=True,
+                timeout=40,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            # 启动失败时 daemon_info() 会返回空状态，调用方随后会看到连接错误。
             pass
         info = daemon_info()
     return info
 
 
 def call(action, args, session, port, timeout=120):
-    body = json.dumps({"action": action, "args": args, "session": session}).encode("utf-8")
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=body,
-                                 headers={"Content-Type": "application/json"})
+    body = json.dumps({"action": action, "args": args, "session": session}).encode(
+        "utf-8"
+    )
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/command",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         payload = json.loads(r.read().decode("utf-8"))
     if not payload.get("ok"):
@@ -81,7 +116,9 @@ def call(action, args, session, port, timeout=120):
         code, msg = err.get("code", "?"), err.get("message", "?")
         hint = ""
         if code == "extension_not_connected":
-            hint = ("\n守护进程正常，是浏览器扩展没连上。请在 Kimi 侧边栏启用本地代理控制。")
+            hint = (
+                "\n守护进程正常，是浏览器扩展没连上。请在 Kimi 侧边栏启用本地代理控制。"
+            )
         raise RuntimeError(f"{code}: {msg}{hint}")
     return payload.get("data") or {}
 
@@ -97,16 +134,19 @@ def evaluate(js, session, port):
     return value
 
 
+FETCH_JS = (
+    "fetch(__URL__,{credentials:'include',headers:{'Accept':'application/json'}})"
+    ".then(function(r){return r.json()})"
+    ".then(function(d){return JSON.stringify(d)})"
+    ".catch(function(e){return JSON.stringify({fetch_error:e.message})})"
+)
+
+
 def fetch_json(url, session, port):
-    js = (
-        "fetch(%s,{credentials:'include',headers:{'Accept':'application/json'}})"
-        ".then(function(r){return r.json()})"
-        ".then(function(d){return JSON.stringify(d)})"
-        ".catch(function(e){return JSON.stringify({fetch_error:e.message})})"
-    ) % json.dumps(url)
+    js = FETCH_JS.replace("__URL__", json.dumps(url))
     data = evaluate(js, session, port)
     if not isinstance(data, dict):
-        raise RuntimeError(f"返回的不是 JSON：{str(data)[:200]}")
+        raise TypeError(f"返回的不是 JSON：{str(data)[:200]}")
     if data.get("fetch_error"):
         raise RuntimeError(data["fetch_error"])
     return data
@@ -264,15 +304,15 @@ def fetch_image(job):
         for _ in range(2):
             try:
                 req = urllib.request.Request(
-                    url, headers={"Referer": "https://linux.do/", "User-Agent": UA})
+                    url, headers={"Referer": "https://linux.do/", "User-Agent": UA}
+                )
                 blob = urllib.request.urlopen(req, timeout=60).read()
-                if len(blob) < 700:
-                    continue
+            except (OSError, ValueError):
+                blob = b""
+            if len(blob) >= 700:
                 path = imgdir / f"{n:02d}.{sniff_ext(blob)}"
                 path.write_bytes(blob)
                 return n, path, len(blob)
-            except Exception:
-                continue
     return n, None, 0
 
 
@@ -288,20 +328,30 @@ def fmt_date(iso):
 def to_markdown(meta, posts):
     lines = [f"# {meta['title'] or '未命名帖子'}", ""]
     lines.append(f"> **来源**：{meta['url']}")
-    lines.append(f"> **楼主**：{meta['author'] or '-'} | **发布于**：{fmt_date(meta['created_at'])}")
+    lines.append(
+        f"> **楼主**：{meta['author'] or '-'} | **发布于**：{fmt_date(meta['created_at'])}"
+    )
     floors = f"{meta['fetched']} 条"
     if meta["posts_count"] != meta["target"]:
         floors += f"（posts_count {meta['posts_count']}，楼号跳号为已删除楼层）"
-    lines.append(f"> **楼层**：{floors} | **浏览**：{meta['views']} | **点赞**：{meta['like_count']}")
+    lines.append(
+        f"> **楼层**：{floors} | **浏览**：{meta['views']} | **点赞**：{meta['like_count']}"
+    )
     if meta.get("tags"):
         lines.append(f"> **标签**：{'、'.join(meta['tags'])}")
     lines += ["", "---", ""]
 
     for p in posts:
         head = f"## #{p['number']} @{p['user']}"
-        tail = " · ".join(x for x in (fmt_date(p["created_at"]),
-                                      f"👍 {p['likes']}" if p["likes"] else "",
-                                      f"回复 #{p['reply_to']}" if p.get("reply_to") else "") if x)
+        tail = " · ".join(
+            x
+            for x in (
+                fmt_date(p["created_at"]),
+                f"👍 {p['likes']}" if p["likes"] else "",
+                f"回复 #{p['reply_to']}" if p.get("reply_to") else "",
+            )
+            if x
+        )
         if tail:
             head += f" · {tail}"
         lines += [head, ""]
@@ -367,9 +417,13 @@ def main():
 
     log(f"→ 打开帖子（session={args.session}）")
     try:
-        nav = call("navigate", {"url": args.url, "newTab": True,
-                                "group_title": args.group_title}, args.session, port)
-    except Exception as e:
+        nav = call(
+            "navigate",
+            {"url": args.url, "newTab": True, "group_title": args.group_title},
+            args.session,
+            port,
+        )
+    except (OSError, ValueError, RuntimeError) as e:
         log(f"ERROR: navigate 失败：{e}")
         return 2
     work_id = (nav or {}).get("workId")
@@ -378,14 +432,16 @@ def main():
     api = f"https://linux.do/t/topic/{tid}.json?page=0"
     try:
         first = fetch_json(api, args.session, port)
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError, TypeError) as e:
         log(f"ERROR: 取数失败：{e}")
         return 2
 
     if not first.get("title"):
         snapshot = evaluate(
             "JSON.stringify({title:document.title,text:(document.body.innerText||'').slice(0,300)})",
-            args.session, port)
+            args.session,
+            port,
+        )
         log(f"ERROR: 返回里没有帖子内容。页面：{snapshot}")
         log("提示：可能是 Cloudflare 验证、帖子已删除或无权限。")
         return 2
@@ -393,7 +449,9 @@ def main():
     meta = {
         "title": first.get("title"),
         "url": f"https://linux.do/t/topic/{tid}",
-        "author": (first.get("details") or {}).get("created_by", {}).get("username", ""),
+        "author": (first.get("details") or {})
+        .get("created_by", {})
+        .get("username", ""),
         "created_at": first.get("created_at") or "",
         "posts_count": first.get("posts_count") or 0,
         "views": first.get("views") or 0,
@@ -429,13 +487,16 @@ def main():
 
     # Discourse: page=0 is the first 20; page>=2 continues, page=1 repeats.
     page = 2
-    while len(by_num) < target and not (args.max_posts and len(by_num) >= args.max_posts):
+    while len(by_num) < target and not (
+        args.max_posts and len(by_num) >= args.max_posts
+    ):
         if page > 500:
             break
         try:
-            data = fetch_json(f"https://linux.do/t/topic/{tid}.json?page={page}",
-                              args.session, port)
-        except Exception as e:
+            data = fetch_json(
+                f"https://linux.do/t/topic/{tid}.json?page={page}", args.session, port
+            )
+        except (OSError, ValueError, RuntimeError) as e:
             log(f"WARN: page {page} 取数失败：{e}")
             break
         posts = (data.get("post_stream") or {}).get("posts") or []
@@ -447,19 +508,27 @@ def main():
 
     # Gap filler: the stream lists every post id, so pull whatever pagination missed.
     missing = [pid for pid in stream if pid not in by_id]
-    if missing and len(by_num) < target and not (args.max_posts and len(by_num) >= args.max_posts):
+    if (
+        missing
+        and len(by_num) < target
+        and not (args.max_posts and len(by_num) >= args.max_posts)
+    ):
         log(f"→ 补齐 {len(missing)} 条分页漏掉的帖子")
         for i in range(0, len(missing), 50):
-            chunk = missing[i:i + 50]
+            chunk = missing[i : i + 50]
             query = "&".join(f"post_ids[]={pid}" for pid in chunk)
             try:
                 data = fetch_json(
                     f"https://linux.do/t/topic/{tid}/posts.json?{query}",
-                    args.session, port)
-            except Exception as e:
+                    args.session,
+                    port,
+                )
+            except (OSError, ValueError, RuntimeError) as e:
                 log(f"WARN: 批量补取失败：{e}")
                 break
-            absorbed = absorb(((data or {}).get("post_stream") or {}).get("posts") or [])
+            absorbed = absorb(
+                ((data or {}).get("post_stream") or {}).get("posts") or []
+            )
             if not absorbed:
                 break
 
@@ -499,10 +568,14 @@ def main():
     log("=" * 66)
     log(f"title      : {meta['title']}")
     log(f"author     : {meta['author']}   date: {fmt_date(meta['created_at'])}")
-    log(f"posts      : {meta['fetched']}/{target}"
-        f"{'  <-- 有缺失，重跑或检查网络' if meta['fetched'] < target else ''}")
+    log(
+        f"posts      : {meta['fetched']}/{target}"
+        f"{'  <-- 有缺失，重跑或检查网络' if meta['fetched'] < target else ''}"
+    )
     if meta["posts_count"] != target:
-        log(f"             posts_count={meta['posts_count']}（删除帖不计入连续编号，以实际帖子为准）")
+        log(
+            f"             posts_count={meta['posts_count']}（删除帖不计入连续编号，以实际帖子为准）"
+        )
     log(f"engagement : 浏览 {meta['views']}  点赞 {meta['like_count']}")
     log(f"first post : {op_chars} chars (首帖正文，通常承载主体内容)")
     log(f"tags       : {', '.join(meta['tags']) or '-'}")
@@ -510,7 +583,9 @@ def main():
     if work_id:
         log(f"workId     : {work_id}")
     log("=" * 66)
-    log("下一步：通读 topic.md，按需 Read 图片，再按 assets/digest.html 写 digest.html。")
+    log(
+        "下一步：通读 topic.md，按需 Read 图片，再按 assets/digest.html 写 digest.html。"
+    )
     return 0
 
 

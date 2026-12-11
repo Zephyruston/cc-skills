@@ -24,12 +24,18 @@ import time
 import urllib.error
 import urllib.request
 
-DAEMON_BIN = os.path.join(os.path.expanduser("~"), ".kimi-webbridge", "bin",
-                          "kimi-webbridge" + (".exe" if os.name == "nt" else ""))
+DAEMON_BIN = os.path.join(
+    os.path.expanduser("~"),
+    ".kimi-webbridge",
+    "bin",
+    "kimi-webbridge" + (".exe" if os.name == "nt" else ""),
+)
 DEFAULT_PORT = 10086
 DAEMON = f"http://127.0.0.1:{DEFAULT_PORT}"
-UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)
 
 # --------------------------------------------------------------------------- #
 # daemon plumbing
@@ -41,10 +47,15 @@ def daemon_info():
     if not os.path.exists(DAEMON_BIN):
         return {}
     try:
-        out = subprocess.run([DAEMON_BIN, "status"], capture_output=True,
-                             text=True, timeout=20).stdout
+        out = subprocess.run(
+            [DAEMON_BIN, "status"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        ).stdout
         return json.loads(out.strip().splitlines()[-1])
-    except Exception:
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         return {}
 
 
@@ -55,13 +66,21 @@ def resolve_daemon():
         return env.rstrip("/")
     info = daemon_info()
     if info and not info.get("running"):
-        subprocess.run([DAEMON_BIN, "start"], capture_output=True, text=True, timeout=40)
+        subprocess.run(
+            [DAEMON_BIN, "start"],
+            capture_output=True,
+            text=True,
+            timeout=40,
+            check=False,
+        )
         info = daemon_info()
     return f"http://127.0.0.1:{info.get('port') or DEFAULT_PORT}"
 
 
 def daemon(action, args=None, session="xhs-digest", timeout=90):
-    body = json.dumps({"action": action, "args": args or {}, "session": session}).encode("utf-8")
+    body = json.dumps(
+        {"action": action, "args": args or {}, "session": session}
+    ).encode("utf-8")
     req = urllib.request.Request(
         DAEMON + "/command", data=body, headers={"Content-Type": "application/json"}
     )
@@ -69,18 +88,22 @@ def daemon(action, args=None, session="xhs-digest", timeout=90):
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             envelope = json.loads(resp.read().decode("utf-8"))
     except urllib.error.URLError as exc:
-        hint = ("\nInstall or reconnect the Kimi Browser Extension: "
-                "https://www.kimi.com/products/kimi-webbridge"
-                if not os.path.exists(DAEMON_BIN)
-                else "\nThe daemon did not answer; read `kimi-webbridge status` for its address.")
+        hint = (
+            "\nInstall or reconnect the Kimi Browser Extension: "
+            "https://www.kimi.com/products/kimi-webbridge"
+            if not os.path.exists(DAEMON_BIN)
+            else "\nThe daemon did not answer; read `kimi-webbridge status` for its address."
+        )
         raise SystemExit(f"[daemon] cannot reach {DAEMON} ({exc}).{hint}")
     if not envelope.get("ok"):
         err = envelope.get("error") or {}
         code, msg = err.get("code", "?"), err.get("message", "?")
         hint = ""
         if code == "extension_not_connected":
-            hint = ("\nThe daemon is fine; the browser side is not connected. "
-                    "Ask the user to open the Kimi side panel and enable local agent remote control.")
+            hint = (
+                "\nThe daemon is fine; the browser side is not connected. "
+                "Ask the user to open the Kimi side panel and enable local agent remote control."
+            )
         raise SystemExit(f"[daemon] {code}: {msg}{hint}")
     return envelope["data"]
 
@@ -157,10 +180,20 @@ def wait_for_note(session, max_wait=40.0):
             data = evaluate(EXTRACT_JS, session)
         except SystemExit:
             raise
-        except Exception:  # page mid-navigation -> realm destroyed, retry
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+        ):  # page mid-navigation -> realm destroyed
             data = {"ok": False, "reason": "evaluate failed"}
         last = data
-        if isinstance(data, dict) and data.get("ok") and data.get("imageCount", 0) > 0:
+        count = data.get("imageCount", 0) if isinstance(data, dict) else 0
+        if (
+            isinstance(data, dict)
+            and data.get("ok")
+            and isinstance(count, int)
+            and count > 0
+        ):
             return data
         if isinstance(data, dict) and data.get("ok") and data.get("isVideo"):
             return data
@@ -172,8 +205,8 @@ def wait_for_note(session, max_wait=40.0):
             "JSON.stringify({title: document.title, text: (document.body.innerText||'').slice(0,300)})",
             session,
         )
-    except Exception:
-        pass
+    except (OSError, ValueError, RuntimeError):
+        page = ""
     raise SystemExit(
         f"[extract] note content did not appear within {max_wait:.0f}s ({detail}).\n"
         f"Page snapshot: {page}\n"
@@ -199,12 +232,25 @@ def download(url, dest):
     return len(blob)
 
 
+IMG_LIMITS = ["-limit", "memory", "256MiB", "-limit", "disk", "1GiB"]
+
+
 def converter():
     for name in ("magick", "convert"):
         if shutil.which(name):
-            return lambda src, dst, n=name: [n, src, "-quality", "92", dst]
+            return lambda src, dst, n=name: [n, *IMG_LIMITS, src, "-quality", "92", dst]
     if shutil.which("ffmpeg"):
-        return lambda src, dst: ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-q:v", "3", dst]
+        return lambda src, dst: [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            src,
+            "-q:v",
+            "3",
+            dst,
+        ]
     return None
 
 
@@ -213,10 +259,15 @@ def to_jpg(src, dst):
     if not make:
         return False
     try:
-        subprocess.run(make(src, dst), check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+        subprocess.run(
+            make(src, dst),
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=180,
+        )
         return os.path.exists(dst) and os.path.getsize(dst) > 1024
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -246,8 +297,11 @@ def main():
         os.makedirs(raw_dir, exist_ok=True)
 
     # 1. open the note --------------------------------------------------------
-    nav = daemon("navigate", {"url": args.url, "newTab": True, "group_title": args.group_title},
-                 args.session)
+    nav = daemon(
+        "navigate",
+        {"url": args.url, "newTab": True, "group_title": args.group_title},
+        args.session,
+    )
     work_id = (nav or {}).get("workId")
     note = wait_for_note(args.session, args.max_wait)
 
@@ -266,12 +320,12 @@ def main():
         jpg = os.path.join(img_dir, stem + ".jpg")
         try:
             download(im["url"], webp)
-        except Exception as exc:
+        except (OSError, ValueError, RuntimeError):
             time.sleep(1.0)
             try:
                 download(im["url"], webp)
-            except Exception as exc2:
-                failures.append((i, f"{exc2}"))
+            except (OSError, ValueError, RuntimeError) as exc:
+                failures.append((i, str(exc)))
                 continue
         if not to_jpg(webp, jpg):
             shutil.copyfile(webp, os.path.join(img_dir, stem + ".webp"))
@@ -295,12 +349,18 @@ def main():
     print(f"title      : {note['title'] or '(empty)'}")
     print(f"author     : {note['author']}   ip: {note.get('ipLocation') or '-'}")
     print(f"noteId     : {note['noteId']}")
-    print(f"stats      : 赞{note['stats']['like'] or '-'} 藏{note['stats']['collect'] or '-'} "
-          f"评{note['stats']['comment'] or '-'}")
-    print(f"caption    : {len(note['desc'])} chars"
-          f"{'  <-- EMPTY: content lives entirely in the images' if not note['desc'] else ''}")
-    print(f"images     : {note['downloaded']}/{note['imageCount']} downloaded"
-          f"{'  (' + sized[0] + ')' if sized else ''}")
+    print(
+        f"stats      : 赞{note['stats']['like'] or '-'} 藏{note['stats']['collect'] or '-'} "
+        f"评{note['stats']['comment'] or '-'}"
+    )
+    print(
+        f"caption    : {len(note['desc'])} chars"
+        f"{'  <-- EMPTY: content lives entirely in the images' if not note['desc'] else ''}"
+    )
+    print(
+        f"images     : {note['downloaded']}/{note['imageCount']} downloaded"
+        f"{'  (' + sized[0] + ')' if sized else ''}"
+    )
     print(f"tags       : {', '.join(note['tags']) or '-'}")
     print(f"output     : {out}")
     if work_id:
@@ -308,11 +368,15 @@ def main():
     print("=" * 66)
     if failures:
         print(f"!! {len(failures)} image(s) failed: {failures}", file=sys.stderr)
-        print("   CDN links carry an expiry timestamp; re-run soon instead of reusing them.",
-              file=sys.stderr)
+        print(
+            "   CDN links carry an expiry timestamp; re-run soon instead of reusing them.",
+            file=sys.stderr,
+        )
         return 1
-    print("Next: Read every file in images/ in order, then build digest.html from "
-          "assets/digest.html in this skill")
+    print(
+        "Next: Read every file in images/ in order, then build digest.html from "
+        "assets/digest.html in this skill"
+    )
     return 0
 
 
