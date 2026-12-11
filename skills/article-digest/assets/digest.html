@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="text-scale" content="scale">
+<title>{{TITLE}} —— 精读</title>
+<!--
+  长图文精读模板（公众号 / 小红书通用）
+  ============================================================
+  用法：整份拷贝到 <工作目录>/digest.html，然后
+    1) 替换 6 个占位符：TITLE / KICKER / BYLINE / FORM / TLDR / SOURCE
+    2) 只保留用得到的区块（每块以「BLOCK: 名称」注释开头），删掉其余和注释
+    3) 图片路径相对于 digest.html：公众号是 imgs/02.png，小红书是 images/img_01.jpg
+  规则：
+    - 结构跟内容走，区块按需拼，不要为了填满模板硬加章节
+    - 图片能拿到原始尺寸就写上 width/height，并给首屏之外的图加 loading="lazy"，加载时不跳动
+    - 字号一律 rem，别用 px 改；根字号交给浏览器，系统/浏览器放大字号时整页才跟着走
+    - 不要引入外部字体/CDN，保持单文件可离线打开
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f7f2; --card: #ffffff; --ink: #1d2320; --ink-2: #3a453f; --muted: #5f6a64;
+    --line: #e2e8df; --thead: #eef4ef;
+    --green: #2b7047; --green-soft: #eaf3ec; --green-line: #cfe3d5; --on-green: #ffffff;
+    --amber: #8f5a1a; --amber-soft: #fdf3e4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141916; --card: #1c2320; --ink: #e9eeeb; --ink-2: #c3ccc6; --muted: #a2ada6;
+      --line: #2c3630; --thead: #232c26;
+      --green: #7cc296; --green-soft: #1f2c24; --green-line: #35513f; --on-green: #10201a;
+      --amber: #e2b075; --amber-soft: #2e2418;
+    }
+  }
+  body {
+    background: var(--bg); color: var(--ink); padding: 0 1.25rem 5rem;
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.85; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 54rem; margin: 0 auto; }
+
+  a { color: var(--green); text-decoration-thickness: .06em; text-underline-offset: .15em; overflow-wrap: anywhere; }
+  a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 2px; }
+  img { max-width: 100%; height: auto; }
+
+  header { padding: 4rem 0 2.25rem; border-bottom: 1px solid var(--line); }
+  .kicker { display: inline-flex; align-items: center; gap: .5rem; font-size: .75rem;
+    letter-spacing: .14em; color: var(--green); text-transform: uppercase; font-weight: 600; margin-bottom: 1.25rem; }
+  .kicker::before { content: ""; width: 1.375rem; height: 1px; background: var(--green); }
+  h1 { font-size: clamp(1.875rem, 1.35rem + 2vw, 2.5rem); line-height: 1.25;
+    letter-spacing: -.01em; font-weight: 700; margin-bottom: 1.125rem; }
+  h1 .hl { color: var(--green); }
+  .meta { display: flex; flex-wrap: wrap; gap: .5rem 1.375rem; font-size: .875rem; color: var(--muted); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .tldr { margin: 2rem 0 0; padding: 1.5rem 1.625rem; background: var(--green-soft);
+    border-left: 3px solid var(--green); border-radius: .25rem; }
+  .tldr .label { font-size: .75rem; letter-spacing: .1em; color: var(--green); font-weight: 700; margin-bottom: .5rem; }
+  .tldr p { font-size: 1rem; }
+
+  section { margin-top: 3.5rem; }
+  h2 { font-size: .9375rem; letter-spacing: .08em; color: var(--green); font-weight: 700; margin-bottom: .375rem; }
+  h2 span { color: var(--muted); font-weight: 400; letter-spacing: 0; font-size: .8125rem; margin-left: .625rem; }
+  h3 { font-size: 1.4375rem; font-weight: 700; line-height: 1.5; margin: .625rem 0 1.125rem; letter-spacing: -.005em; }
+  h4 { font-size: 1rem; font-weight: 700; margin: 1.75rem 0 .625rem; color: var(--ink); }
+  p { margin-bottom: .875rem; font-size: 1rem; }
+  p.lead { color: var(--ink-2); }
+  .muted { color: var(--muted); }
+  strong { font-weight: 700; }
+  .u { border-bottom: 2px solid var(--green-line); padding-bottom: 1px; }
+
+  ul { list-style: none; margin: 0 0 1rem; }
+  ul li { position: relative; padding-left: 1.375rem; margin-bottom: .625rem; font-size: 1rem; }
+  ul li::before { content: ""; position: absolute; left: .25rem; top: .75em;
+    width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+
+  blockquote { margin: 1.375rem 0; padding: 1.125rem 1.375rem; background: var(--card);
+    border-radius: .375rem; border: 1px solid var(--line); font-size: 1rem; color: var(--ink-2); }
+  blockquote.big { font-size: 1.1875rem; font-weight: 600; text-align: center; padding: 1.5rem; }
+
+  table { width: 100%; border-collapse: collapse; margin: 1.125rem 0 .5rem; font-size: .9375rem; background: var(--card); }
+  th { text-align: left; padding: .6875rem .875rem; background: var(--thead); border-bottom: 1px solid var(--line);
+    font-weight: 600; font-size: .8125rem; letter-spacing: .04em; color: var(--ink-2); }
+  td { padding: .6875rem .875rem; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  tr:last-child td { border-bottom: none; }
+  td.key { font-weight: 600; white-space: nowrap; color: var(--green); }
+  .tbl-note { font-size: .8125rem; color: var(--muted); margin-top: .5rem; }
+
+  .loop { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 1.375rem 0 .625rem; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem 1.125rem; }
+  .step .n { font-size: .75rem; font-weight: 700; color: var(--on-green); background: var(--green);
+    width: 1.375rem; height: 1.375rem; border-radius: 50%; display: inline-flex; align-items: center;
+    justify-content: center; margin-bottom: .5rem; }
+  .step .t { font-weight: 700; font-size: 1rem; margin-bottom: .25rem; }
+  .step .d { font-size: .875rem; color: var(--muted); line-height: 1.7; }
+  .loop-close { grid-column: 1 / -1; text-align: center; font-size: .8125rem; color: var(--green);
+    background: var(--green-soft); border-radius: .375rem; padding: .625rem; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: 1.25rem 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem 1rem .875rem; }
+  .card h5 { font-size: .9375rem; margin-bottom: .5rem; color: var(--green); }
+  .card .sm { font-size: .8125rem; color: var(--muted); line-height: 1.7; }
+  .card .sm b { color: var(--ink-2); font-weight: 600; }
+
+  .rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: .625rem; margin: 1.125rem 0; }
+  .rule div { background: var(--amber-soft); border-radius: .375rem; padding: .875rem 1rem; font-size: .875rem; color: var(--ink-2); }
+  .rule div b { display: block; color: var(--amber); font-size: .8125rem; margin-bottom: .1875rem; letter-spacing: .05em; }
+
+  .fig { margin: 1.625rem 0; }
+  .fig img { width: 100%; border-radius: .375rem; border: 1px solid var(--line); display: block; }
+  .fig figcaption { font-size: .8125rem; color: var(--muted); margin-top: .5rem; }
+
+  .gallery-head { margin-top: 4rem; padding-top: 2rem; border-top: 2px solid var(--ink);
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+  .gallery-head h2 { color: var(--ink); font-size: 1.5rem; letter-spacing: -.01em; }
+  .gallery-head .cnt { font-size: .8125rem; color: var(--muted); }
+  .page { margin: 2.375rem 0 0; display: grid; grid-template-columns: 16.25rem 1fr; gap: 1.625rem; align-items: start; }
+  .page img { width: 100%; border-radius: .375rem; border: 1px solid var(--line); display: block; }
+  .page .cap .no { font-size: .75rem; letter-spacing: .12em; color: var(--green); font-weight: 700; }
+  .page .cap .ttl { font-size: 1rem; font-weight: 700; margin: .25rem 0 .5rem; }
+  .page .cap p { font-size: .875rem; color: var(--ink-2); line-height: 1.8; margin-bottom: .5rem; }
+  .tag { display: inline-block; font-size: .75rem; padding: .125rem .5rem; border-radius: 1.25rem;
+    background: var(--green-soft); color: var(--green); margin: .125rem .25rem .125rem 0; }
+
+  footer { margin-top: 4.375rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+    font-size: .8125rem; color: var(--muted); }
+
+  h1, h2, h3, h4, th { text-wrap: balance; }
+  p, li, blockquote, td { text-wrap: pretty; }
+
+  @media (max-width: 45em) {
+    body { padding: 0 1rem 3.75rem; }
+    h1 { font-size: 1.875rem; }
+    .loop, .cards, .rule { grid-template-columns: 1fr; }
+    .page { grid-template-columns: 1fr; }
+    .page img { max-width: 16.25rem; }
+    table { table-layout: fixed; font-size: .8125rem; }
+    th, td { padding: .5rem .375rem; overflow-wrap: anywhere; }
+    td.key { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- BLOCK: header -->
+<header>
+  <div class="kicker">{{KICKER}}</div>
+  <h1>{{TITLE}}</h1>
+  <div class="meta">
+    {{BYLINE}}
+    <span>形式 <b>{{FORM}}</b></span>
+  </div>
+  <div class="tldr">
+    <div class="label">一句话总结</div>
+    <p>{{TLDR}}</p>
+  </div>
+</header>
+
+<!-- BLOCK: section —— 普通章节。复制本块新增一节，h2 是分类标签，h3 是这一节的主张 -->
+<section>
+  <h2>章节标签<span>可选副标题</span></h2>
+  <h3>这一节要说的那句话</h3>
+  <p class="lead">引导句，直接给判断。</p>
+  <p>正文，<b>加粗关键词</b>，<span class="u">下划线标注原文强调的句子</span>。</p>
+  <ul>
+    <li><b>要点一</b>：解释。</li>
+    <li><b>要点二</b>：解释。</li>
+  </ul>
+  <blockquote>值得原样保留的一句原文。</blockquote>
+</section>
+
+<!-- BLOCK: table —— 对照表。概念、方案、数据、步骤表都用它 -->
+<section>
+  <h2>对照<span>可选副标题</span></h2>
+  <h3>用表格把并列关系压平</h3>
+  <table>
+    <tr><th style="width:26%">列一</th><th style="width:26%">列二</th><th>列三</th></tr>
+    <tr><td><b>行标题</b></td><td class="key">关键词</td><td>说明</td></tr>
+    <tr><td><b>行标题</b></td><td class="key">关键词</td><td>说明</td></tr>
+  </table>
+  <p class="tbl-note">表注：补充一句容易被忽略的前提。</p>
+</section>
+
+<!-- BLOCK: loop —— 编号流程。步骤、路径、多步方法用它，.loop-close 写回环或终点 -->
+<section>
+  <h2>流程<span>可选副标题</span></h2>
+  <div class="loop">
+    <div class="step">
+      <div class="n">1</div>
+      <div class="t">第一步</div>
+      <div class="d">做什么、产出什么。</div>
+    </div>
+    <div class="step">
+      <div class="n">2</div>
+      <div class="t">第二步</div>
+      <div class="d">做什么、产出什么。</div>
+    </div>
+    <div class="loop-close">末尾如何收束或回到第一步</div>
+  </div>
+</section>
+
+<!-- BLOCK: cards —— 三栏卡片。并列的 3 个档位/类型用它（多于 3 个改用表格） -->
+<section>
+  <h2>分层<span>可选副标题</span></h2>
+  <div class="cards">
+    <div class="card">
+      <h5>① 甲</h5>
+      <div class="sm">一句话定义。<br><b>特征</b>：补充。</div>
+    </div>
+    <div class="card">
+      <h5>② 乙</h5>
+      <div class="sm">一句话定义。<br><b>特征</b>：补充。</div>
+    </div>
+    <div class="card">
+      <h5>③ 丙</h5>
+      <div class="sm">一句话定义。<br><b>特征</b>：补充。</div>
+    </div>
+  </div>
+</section>
+
+<!-- BLOCK: rule —— 三条并排的判定标准/铁律，暖色强调 -->
+<section>
+  <h2>标准<span>可选副标题</span></h2>
+  <div class="rule">
+    <div><b>看什么</b>判断什么、检查什么。</div>
+    <div><b>看什么</b>判断什么、检查什么。</div>
+    <div><b>看什么</b>判断什么、检查什么。</div>
+  </div>
+</section>
+
+<!-- BLOCK: figure —— 正文里的图作为论据时用它，紧跟一句说明；不用逐页图库 -->
+<figure class="fig">
+  <img src="images/img_01.jpg" alt="图说明" loading="lazy" decoding="async">
+  <figcaption>这张图说明了什么。路径按实际目录写：imgs/02.png 或 images/img_01.jpg。</figcaption>
+</figure>
+
+<!-- BLOCK: gallery-head —— 「原图逐页」标题条，按 SKILL 的门槛决定要不要，必须跟着第一个 .page -->
+<div class="gallery-head">
+  <h2>原图逐页</h2>
+  <div class="cnt">共 N 张 · 按原文顺序</div>
+</div>
+
+<!-- BLOCK: page —— 一页原图 + 逐页解读。按图片数量重复，编号 P00/P01… 与 .no 一致 -->
+<div class="page">
+  <img src="images/img_01.jpg" alt="第 1 页" loading="lazy" decoding="async">
+  <div class="cap">
+    <div class="no">P00 · 定位</div>
+    <div class="ttl">这一页的标题</div>
+    <p>这一页承担什么功能、说了哪几句话、和前后页怎么衔接。<b>关键数字、专有名词写准</b>。</p>
+    <span class="tag">功能性标签</span>
+  </div>
+</div>
+
+<!-- BLOCK: footer -->
+<footer>
+  {{SOURCE}}<br>
+  本文由原文与配图整理，图片顺序与原内容一致；原图保存在同级图片目录。
+</footer>
+
+</div>
+</body>
+</html>

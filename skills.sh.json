@@ -15,6 +15,13 @@
       "skills": [
         "secret-scan"
       ]
+    },
+    {
+      "title": "Content",
+      "description": "Skills for reading, digesting, and turning external content into documents.",
+      "skills": [
+        "article-digest"
+      ]
     }
   ]
 }
