@@ -7,12 +7,12 @@
 <meta name="text-scale" content="scale">
 <title>{{TITLE}} —— 精读</title>
 <!--
-  长图文精读模板（公众号 / 小红书通用）
+  长图文精读模板（公众号 / 小红书 / Linux.do 通用）
   ============================================================
   用法：整份拷贝到 <工作目录>/digest.html，然后
     1) 替换 6 个占位符：TITLE / KICKER / BYLINE / FORM / TLDR / SOURCE
     2) 只保留用得到的区块（每块以「BLOCK: 名称」注释开头），删掉其余和注释
-    3) 图片路径相对于 digest.html：公众号是 imgs/02.png，小红书是 images/img_01.jpg
+    3) 图片路径相对于 digest.html：公众号 / Linux.do 是 imgs/02.png，小红书是 images/img_01.jpg
   规则：
     - 结构跟内容走，区块按需拼，不要为了填满模板硬加章节
     - 图片能拿到原始尺寸就写上 width/height，并给首屏之外的图加 loading="lazy"，加载时不跳动
@@ -173,7 +173,8 @@
   <blockquote>值得原样保留的一句原文。</blockquote>
 </section>
 
-<!-- BLOCK: table —— 对照表。概念、方案、数据、步骤表都用它 -->
+<!-- BLOCK: table —— 对照表。概念、方案、数据、步骤表都用它
+     注意：td.key 会 nowrap，只放短关键词；整句解释放普通 td，否则该列会挤成一字一行 -->
 <section>
   <h2>对照<span>可选副标题</span></h2>
   <h3>用表格把并列关系压平</h3>
@@ -222,7 +223,7 @@
   </div>
 </section>
 
-<!-- BLOCK: rule —— 三条并排的判定标准/铁律，暖色强调 -->
+<!-- BLOCK: rule —— 三条并排的判定标准/铁律，暖色强调。正好 3 条；4 条改成两列（grid-template-columns: 1fr 1fr）或换表格 -->
 <section>
   <h2>标准<span>可选副标题</span></h2>
   <div class="rule">
