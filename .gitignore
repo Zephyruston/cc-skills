@@ -3,3 +3,6 @@ docs/skill-distribution.md
 
 # Ruff cache
 .ruff_cache/
+
+# Local Claude Code settings (may contain credentials)
+.claude/
