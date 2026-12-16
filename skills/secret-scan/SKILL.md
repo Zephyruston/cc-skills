@@ -57,7 +57,7 @@ python3 -B <技能目录>/scripts/secret_scan.py --json     # 需要程序化处
 - **环境引用**：值是 `os.environ[...]`、`${VAR}`、`process.env.X` → 说明写法不规范，通常无需处理。
 - **文档/示例**：README、教程、快照里的演示值 → 与用户确认是否可公开。
 
-严重项与高危项必须逐条给出结论，不能只报数量；低危项可合并成一句提示。
+严重项与高危项必须逐条给出结论，不能只报数量；同一文件、同一规则、同一结论的多条命中可以合并成一条，但必须列全所有 `文件:行号`。低危项可合并成一句提示。
 
 ### 第 3 步：处置
 
@@ -65,7 +65,9 @@ python3 -B <技能目录>/scripts/secret_scan.py --json     # 需要程序化处
 
 - 未提交的：删掉硬编码值，改为环境变量读取，同步更新 `.env.example`；改完重新 `git add`。
 - 已进入历史或已推送的：先提醒到服务方吊销并轮换凭据，再讨论是否清理历史（需用户确认，可能涉及 force push 和协作者重新克隆）。
-- 假阳性：优先“把假值改得更假”，其次行内 `# secretscan:ignore`，最后才考虑 `.secretscanignore` 路径忽略。
+- 假阳性：优先“把假值改得更假”，其次行内忽略（`# secretscan:ignore`，TS/JS 用 `// secretscan:ignore`；扫描器只看该行是否包含 `secretscan:ignore`），最后才考虑 `.secretscanignore` 路径忽略。
+
+如果仓库本身就是脱敏/安全工具，测试夹具和规则正则会让扫描产生大量“预期命中”：逐项确认值确实是假数据后，不要为了变绿强改夹具或放宽规则，优先按文件粒度写进 `.secretscanignore`（逐文件列出，不要整目录放行），或在确认过的行加行内忽略；改动前先向用户说明取舍。
 
 处理细节和命令见 `references/remediation.md`。
 
@@ -88,9 +90,9 @@ secret-scan：通过 / 失败（严重 N，高 N，中 N，低 N）
 ## 判定与降噪
 
 - 占位值（含 `example`、`changeme`、`your_`、`${...}` 等）扫描器会自动放过，不必手工忽略。
-- 未加引号的代码表达式（`pageToken`、`this.creds.appSecret`、`env.feishu.appSecret`、`!!appToken`、`?? 0` 等）和 URL/绝对路径/分页 token/资源 ID 字面量会自动跳过，避免在 TS/Go 代码里把字段引用当成硬编码凭据。
-- 家目录里的占位用户名（`/home/tester`、`/home/user` 等）和 GitHub noreply / `noreply@` 邮箱也会自动跳过；真实用户名与普通个人邮箱仍会提示。
-- 行内 `# secretscan:ignore` 让该行跳过全部规则，只适合逐个确认过的假值，不要批量使用。
+- 未加引号的代码表达式（`pageToken`、`this.creds.appSecret`、`env.feishu.appSecret`、`!!appToken`、`?? 0` 等）和 URL/绝对路径（含 JS/TS 正则字面量）/分页 token/资源 ID 字面量会自动跳过，避免在 TS/Go 代码里把字段引用当成硬编码凭据。
+- 家目录里的占位用户名（`/home/tester`、`/home/user`、`/home/u` 等）和 GitHub noreply / `noreply@` 邮箱也会自动跳过；真实用户名与普通个人邮箱仍会提示。
+- 行内注释含 `secretscan:ignore`（任意注释形式，如 `#`、`//`）让该行跳过全部规则，只适合逐个确认过的假值，不要批量使用。
 - `.secretscanignore` 使用 glob，每行一条；新增前必须确认目录内全是假数据，并向用户说明它只影响报告、不阻止提交。
 - 需要扩展规则时改 `scripts/secret_scan.py` 里的 `RULES`，注意最后一个参与匹配的捕获组必须是凭据值本身（掩码与去重依赖它）。
 

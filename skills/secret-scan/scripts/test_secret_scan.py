@@ -64,6 +64,18 @@ class GenericCredentialTests(unittest.TestCase):
 
         self.assertFalse(any(f.rule == "generic-credential" for f in scan(text)))
 
+    def test_ignores_unquoted_path_regex_and_opaque_literals(self) -> None:
+        text = "\n".join(  # noqa: FLY002
+            [
+                "const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g",
+                "tokenFile: /tmp/jarvis-s3-bitable-token.json",
+                "docs_token: doc1234567890",
+                "page_token: 0||7685021208269557015",
+            ]
+        )
+
+        self.assertFalse(any(f.rule == "generic-credential" for f in scan(text)))
+
     def test_still_detects_alphanumeric_passwords(self) -> None:
         for value in ("hunter22", "secret123456", "abcDEF123456"):
             self.assertTrue(
@@ -176,7 +188,13 @@ class HighEntropyTests(unittest.TestCase):
 
 class HomePathTests(unittest.TestCase):
     def test_ignores_placeholder_users(self) -> None:
-        for path in ("/home/tester/work", "/Users/Tester/x", "/home/testuser/y"):
+        for path in (
+            "/home/tester/work",
+            "/Users/Tester/x",
+            "/home/testuser/y",
+            "/home/u/work",
+            "/Users/u/x",
+        ):
             self.assertFalse(any(f.rule == "home-path" for f in scan(path)))
 
     def test_detects_non_placeholder_user(self) -> None:
@@ -184,6 +202,7 @@ class HomePathTests(unittest.TestCase):
 
         self.assertTrue(findings)
         self.assertNotIn("alice", findings[0].evidence)
+        self.assertEqual(findings[0].evidence, "/home/*/")
 
 
 class PersonalEmailTests(unittest.TestCase):
@@ -228,10 +247,15 @@ class SensitiveFilenameTests(unittest.TestCase):
 
 class WindowsUserPathTests(unittest.TestCase):
     def test_detects_single_and_escaped_backslashes(self) -> None:
-        for path in ("C:\\Users\\alice\\work", r"C:\\Users\\alice\\work"):
+        cases = (
+            ("C:\\Users\\alice\\work", "C:\\Users\\*"),
+            (r"C:\\Users\\alice\\work", r"C:\\Users\\*"),
+        )
+        for path, expected in cases:
             findings = [f for f in scan(path) if f.rule == "windows-user-path"]
             self.assertTrue(findings, path)
             self.assertNotIn("alice", findings[0].evidence)
+            self.assertEqual(findings[0].evidence, expected)
 
 
 class InternalIpTests(unittest.TestCase):

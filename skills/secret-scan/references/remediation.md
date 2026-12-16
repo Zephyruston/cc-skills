@@ -48,7 +48,7 @@
 按稳定性从高到低选择：
 
 1. **改值**：把测试假值改得更假（`test-not-a-real-key`），脚本自然不再命中，也不影响其他人。
-2. **行内忽略**：`# secretscan:ignore`，跳过该行全部规则，包括高熵检测；范围最小，但必须逐行确认。
+2. **行内忽略**：`# secretscan:ignore`（TS/JS 用 `// secretscan:ignore`；扫描器只看该行是否包含 `secretscan:ignore`），跳过该行全部规则，包括高熵检测；范围最小，但必须逐行确认。
 3. **路径忽略**：在 `.secretscanignore` 加 glob，例如 `fixtures/**`。影响面最大，加之前要确认该目录全是假数据，并让用户知情。
 4. **调规则**：只有确认规则本身设计有问题时才改 `RULES`，例如阈值过松。
 
@@ -56,12 +56,13 @@
 
 ## 可选：装成 pre-commit 钩子
 
-在仓库里执行即可（需要用户同意写 `.git/hooks`）：
+在仓库里执行即可（需要用户同意写 `.git/hooks`）。`SKILL_DIR` 按实际安装位置修改；Claude Code 全局安装通常在 `$HOME/.claude/skills/secret-scan`：
 
 ```bash
 cat > .git/hooks/pre-commit <<'EOF'
 #!/bin/sh
-python3 -B .codebuddy/skills/secret-scan/scripts/secret_scan.py || {
+SKILL_DIR="${SKILL_DIR:-$HOME/.claude/skills/secret-scan}"
+python3 -B "$SKILL_DIR/scripts/secret_scan.py" || {
   echo "提交被 secret-scan 拦截：请先处理上面的命中项"
   exit 1
 }

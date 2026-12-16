@@ -137,6 +137,7 @@ PLACEHOLDER_HOME_USERS = frozenset(
         "someone",
         "dummy",
         "foobar",
+        "u",
     }
 )
 
@@ -561,10 +562,9 @@ def scan_text(path: str, text: str, personal: bool, findings: list[Finding]) -> 
             if rule["id"] == "generic-credential":
                 if len(value) < 8:
                     continue
-                if not match.group(1):
-                    if is_code_expression(value):
-                        continue
-                elif is_url_or_path(value) or is_opaque_identifier(value):
+                if not match.group(1) and is_code_expression(value):
+                    continue
+                if is_url_or_path(value) or is_opaque_identifier(value):
                     continue
             if rule["id"] == "home-path" and is_placeholder_home_path(match.group(0)):
                 continue
@@ -580,7 +580,16 @@ def scan_text(path: str, text: str, personal: bool, findings: list[Finding]) -> 
                     "windows-user-path",
                 } and is_placeholder(value):
                     continue
-                evidence = mask(value)
+                if rule["id"] == "home-path":
+                    evidence = re.sub(
+                        r"((?:/home/|/Users/))[A-Za-z0-9_.-]+", r"\1*", match.group(0)
+                    )
+                elif rule["id"] == "windows-user-path":
+                    evidence = re.sub(
+                        r"(Users[\\]+)[A-Za-z0-9_.-]+", r"\1*", match.group(0)
+                    )
+                else:
+                    evidence = mask(value)
             add(
                 rule["id"],
                 rule["severity"],

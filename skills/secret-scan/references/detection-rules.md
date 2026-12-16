@@ -18,7 +18,7 @@
 | `url-basic-auth` | 高 | `https://` 后面直接跟 `用户:口令@主机` | 私有包源地址 |
 | `bearer-token` | 高 | `Authorization: Bearer <长串>` | 文档里的占位写法（含 `${}` 时已过滤） |
 | `known-service-token` | 高 | SendGrid / Twilio / Telegram bot / npm / PyPI / Discord webhook | — |
-| `generic-credential` | 高 | `*_key`、`secret`、`token`、`password`、`credential` 等字段通过 `=`、`:` 或 Go `:=` 赋值为 8 位以上字面量；引号值可含空格与标点 | 未加引号的标识符、成员链、可选链、`!!`、`??`、三元表达式会跳过；引号值里的 URL、绝对路径、分页 token 与资源 ID 形态会跳过；值含占位提示词时已过滤 |
+| `generic-credential` | 高 | `*_key`、`secret`、`token`、`password`、`credential` 等字段通过 `=`、`:` 或 Go `:=` 赋值为 8 位以上字面量；引号值可含空格与标点 | 未加引号的标识符、成员链、可选链、`!!`、`??`、三元表达式会跳过；引号或未加引号值里的 URL、绝对路径（含正则字面量）、分页 token 与资源 ID 形态会跳过；值含占位提示词时已过滤 |
 | `high-entropy` | 中 | 赋值上下文里 ≥24 位、香农熵 ≥4.2 且大小写数字混合的串 | `integrity:` 字段中的 SRI 哈希会跳过；URL/路径内的长片段会跳过；同一行只报一条；其他哈希值、base64 资源、压缩后的 ID 确认后可加行内忽略 |
 | `sensitive-filename` | 高 | `.env*`、`id_rsa`、`*.pem`/`*.p12`/`*.keystore`、`.aws/credentials`、`.npmrc`、`service-account*.json`、`credentials.json`，含对应 `.tmpl` 文件 | `.env.example` 等公开模板已豁免，包括 `.env.example.tmpl`；`.env.tmpl` 与 `.env.production.tmpl` 不豁免 |
 | `home-path` | 低 | `/home/<name>/`、`/Users/<name>/` | 文档中的示例路径；`/home/tester`、`/home/user` 等占位用户名自动跳过 |
@@ -36,12 +36,12 @@
 - 值里带 `example`、`sample`、`dummy`、`fake`、`changeme`、`your_`、`redacted`、`xxxx`、`todo`
 - 值里带 `${...}`、`{{...}}、`process.env`、`os.environ`、`getenv`
 - 未加引号的代码表达式：纯标识符、成员/可选链、`!!`、`??`、三元、调用或下标
-- 引号值里的 URL、绝对路径、分页 token（如 `0||...`）与资源 ID 形态（如 `doc1234567890`）
+- 引号或未加引号值里的 URL、绝对路径（含 JS/TS 正则字面量 `/.../`）、分页 token（如 `0||...`）与资源 ID 形态（如 `doc1234567890`）
 - URL/路径内部的长片段不按高熵密钥报告，同一行的高熵串只报一条
 - 纯数字、纯符号、`null`/`none`/`true`/`false`
-- 家目录路径中的占位用户名（`tester`、`testuser`、`user`、`username`、`example`、`someone`、`dummy` 等）
+- 家目录路径中的占位用户名（`tester`、`testuser`、`user`、`username`、`u`、`example`、`someone`、`dummy` 等）
 - 公开 relay / 自动通知邮箱（`users.noreply.github.com`、`noreply@...` 等）
-- 行尾注释含 `# secretscan:ignore`（该行跳过所有规则，包括高熵检测）
+- 行内注释含 `secretscan:ignore`（任意注释形式，如 `#`、`//`；该行跳过所有规则，包括高熵检测）
 - 路径匹配 `.secretscanignore` 里的 glob（每行一个，`#` 开头为注释）
 
 `.secretscanignore` 示例：
