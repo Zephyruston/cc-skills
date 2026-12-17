@@ -333,6 +333,32 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertNotIn("generic-credential", output)
 
+    def test_staged_skips_gitlinks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with (
+                mock.patch.object(secret_scan, "repo_root", return_value=root),
+                mock.patch.object(
+                    secret_scan,
+                    "staged_targets",
+                    return_value=["vendors/ref", "clean.txt"],
+                ),
+                mock.patch.object(
+                    secret_scan, "staged_gitlinks", return_value={"vendors/ref"}
+                ),
+                mock.patch.object(
+                    secret_scan, "load_ignore_patterns", return_value=([], root)
+                ),
+                mock.patch.object(
+                    secret_scan, "read_staged", return_value=b"clean\n"
+                ) as read_staged,
+            ):
+                code, output = self.run_main(["--staged"])
+
+        self.assertEqual(code, 0, output)
+        self.assertIn("git 暂存区（1 个文件）", output)
+        read_staged.assert_called_once_with(root, "clean.txt")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -727,6 +727,19 @@ def tracked_targets(root: Path) -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
+def staged_gitlinks(root: Path) -> set[str]:
+    """Return index paths recorded as gitlinks (mode 160000, e.g. submodules)."""
+    out = git("ls-files", "--stage", "-z", cwd=root)
+    links: set[str] = set()
+    for entry in out.split("\0"):
+        if not entry:
+            continue
+        meta, sep, path = entry.partition("\t")
+        if sep and meta.startswith("160000 "):
+            links.add(path)
+    return links
+
+
 def read_staged(root: Path, path: str) -> bytes:
     proc = subprocess.run(
         ["git", "show", f":{path}"],
@@ -852,6 +865,8 @@ def main() -> int:
                 scope_name = "工作区已跟踪文件"
             else:
                 targets = staged_targets(root)
+                gitlinks = staged_gitlinks(root)
+                targets = [t for t in targets if t not in gitlinks]
                 scope_name = "git 暂存区"
             targets = [
                 t
