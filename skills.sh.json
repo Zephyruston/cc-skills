@@ -4,9 +4,10 @@
   "groupings": [
     {
       "title": "Repository setup",
-      "description": "Skills that bootstrap repository conventions and contributor docs.",
+      "description": "Skills that bootstrap repository conventions, contributor docs, and project READMEs.",
       "skills": [
-        "my-init"
+        "my-init",
+        "create-readme"
       ]
     },
     {

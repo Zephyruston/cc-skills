@@ -9,6 +9,7 @@
 | Skill | 说明 | 依赖 |
 | --- | --- | --- |
 | [`my-init`](skills/my-init/SKILL.md) | 在当前仓库生成 `AGENTS.md` 贡献指南；文件已存在则原样保留。 | 无 |
+| [`create-readme`](skills/create-readme/SKILL.md) | 调研项目结构、脚本与配置，创建或更新与实际代码一致的 `README.md`。 | 无 |
 | [`secret-scan`](skills/secret-scan/SKILL.md) | 提交前扫描本次改动的凭据与隐私泄露，输出分级报告并可阻断提交。 | Python 3（仅标准库） |
 | [`article-digest`](skills/article-digest/SKILL.md) | 读透公众号文章、小红书图文笔记或 Linux.do 帖子（含全部配图），产出可离线打开的 HTML 精读文档。 | Python 3、[Kimi 浏览器扩展](https://www.kimi.com/products/kimi-browser-extension)、ImageMagick |
 
@@ -23,7 +24,7 @@
 
 ## 安装
 
-下面以 `secret-scan` 为例；把命令里的 `secret-scan` 换成 `my-init`，即可安装另一个 skill。
+下面以 `secret-scan` 为例；把命令里的 `secret-scan` 换成 `my-init`、`create-readme` 等，即可安装另一个 skill。
 
 ### GitHub CLI
 
@@ -75,6 +76,11 @@ skills/
 │       ├── fetch_wechat.py
 │       ├── fetch_xhs.py
 │       └── fetch_linuxdo.py
+├── create-readme/
+│   ├── SKILL.md
+│   └── references/
+│       ├── templates.md
+│       └── style-examples.md
 ├── my-init/
 │   └── SKILL.md
 └── secret-scan/
